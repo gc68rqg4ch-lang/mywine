@@ -347,7 +347,7 @@ Fotos nachreichen (`photo-attach`, `media-*`), Bearbeiten-Modul inkl. `move_bott
 ## Einrichtung Supabase / Vercel
 
 1. **Redirect-URLs erlauben:** Supabase → Authentication → URL Configuration
-   - Site URL: die Produktions-URL (z. B. `https://mywine.vercel.app`)
+   - Site URL: die Produktions-URL (z. B. `https://mywine-seven.vercel.app`)
    - Redirect URLs: `http://localhost:3000/**`, `https://<produktion>/**`, `https://*-<team>.vercel.app/**` (Previews)
 2. **Erster Login, dann Mitglied eintragen:** Nach dem ersten Login zeigt die App die eigene User-ID an. Diese einmalig eintragen:
    ```sql
