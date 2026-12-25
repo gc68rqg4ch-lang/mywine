@@ -109,6 +109,29 @@ test("Verschieben nur über move_bottles (atomar in der DB) – die App legt sel
   assert.ok(!(await prepareEdit(db, { kind: "move", itemId: I, room: "Weinkeller" })).ok, "schon dort");
 });
 
+test("Verschieben: Hinweis aufs Zusammenführen nur, wenn move_bottles wirklich zusammenführt (Preis-Herkunft, Bewertung, Fotos)", async () => {
+  const M = "55555555-5555-4555-8555-555555555551";
+  const before = net.tables.inventory_items;
+  const hint = async (src: Record<string, unknown>, dst: Record<string, unknown>) => {
+    net.tables.inventory_items = [
+      item({ id: M, vintage_year: 2015, ...src }),
+      item({ id: "55555555-5555-4555-8555-555555555552", vintage_year: 2015, storage_room: "Wohnzimmer", ...dst }),
+    ];
+    const prep = await prepareEdit(db, { kind: "move", itemId: M, room: "Wohnzimmer", count: 1 });
+    assert.ok(prep.ok, JSON.stringify(prep));
+    return prep.preview.notes.some((n) => /gleiche Charge/.test(n));
+  };
+  const full = { price_source: "research", price_note: "Shop X", personal_wine_rating: 4, photo_urls: ["a"] };
+  assert.equal(await hint(full, full), true, "gleiche Angaben");
+  assert.equal(await hint({}, full), true, "Quelle ohne eigene Angaben verliert nichts");
+  assert.equal(await hint(full, { ...full, price_source: null }), false, "Herkunft fehlt am Ziel");
+  assert.equal(await hint(full, { ...full, price_note: "Shop Y" }), false, "anderer Preis-Hinweis");
+  assert.equal(await hint(full, { ...full, personal_wine_rating: 3 }), false, "andere Bewertung");
+  assert.equal(await hint(full, { ...full, photo_urls: ["b"] }), false, "Foto fehlt am Ziel");
+  assert.equal(await hint({ is_gift: true, gift_from: "Oma" }, { is_gift: true, gift_from: "Opa" }), false, "anderer Schenker");
+  net.tables.inventory_items = before;
+});
+
 test("Jahrgang: Ziel existiert → Hinweis aufs Zusammenführen; ausführen über change_vintage", async () => {
   const merge = await prepareEdit(db, { kind: "vintage", wineId: W, from: 2019, to: 2018 });
   assert.ok(merge.ok && merge.preview.notes.some((n) => /zusammengeführt/.test(n)));

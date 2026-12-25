@@ -71,7 +71,7 @@ async function loadItem(db: Db, itemId: string) {
   const { data, error } = await db
     .from("inventory_items")
     .select(
-      "id, wine_id, vintage_year, status, quantity, bottle_size_ml, purchased_at, vendor_id, is_gift, gift_from, purchase_price, regular_price, currency, storage_house, storage_room, storage_compartment, storage_location, drunk_at, wine:wines(name, producer), vendor:vendors(name), open:open_bottle_details(fill_level_percent, date_opened)",
+      "id, wine_id, vintage_year, status, quantity, bottle_size_ml, purchased_at, vendor_id, is_gift, gift_from, purchase_price, regular_price, currency, storage_house, storage_room, storage_compartment, storage_location, drunk_at, price_source, price_note, vintage_rating, vintage_notes, personal_wine_rating, personal_vintage_rating, photo_urls, wine:wines(name, producer), vendor:vendors(name), open:open_bottle_details(fill_level_percent, date_opened)",
     )
     .eq("id", itemId)
     .maybeSingle();
@@ -361,31 +361,32 @@ async function prepareBatch(db: Db, itemId: string, set: BatchChanges): Promise<
   }, item.vintage_year);
 }
 
-/** Gibt es am Ziel schon eine gleiche ungeöffnete Charge? (Dann führt move_bottles zusammen.) */
-async function sameBatchAt(db: Db, item: Item, room: Room) {
-  const eqOrNull = <Q extends { eq: (c: never, v: never) => Q; is: (c: never, v: null) => Q }>(q: Q, col: string, v: unknown) =>
-    v == null ? q.is(col as never, null) : q.eq(col as never, v as never);
-  let q = db
+/** Muss am Ziel gleich sein, damit move_bottles zusammenführt … */
+const SAME = ["vintage_year", "bottle_size_ml", "purchase_price", "regular_price", "currency", "purchased_at", "vendor_id", "is_gift", "gift_from"] as const;
+/** … und das darf am Ziel nicht fehlen oder anders sein, wenn die Quelle es hat (sonst ginge es verloren). */
+const KEEP = ["price_source", "price_note", "vintage_rating", "vintage_notes", "personal_wine_rating", "personal_vintage_rating"] as const;
+
+/** Gibt es am Ziel schon eine gleiche ungeöffnete Charge? Gleiche Bedingungen wie move_bottles (nur für den Hinweis). */
+async function sameBatchAt(db: Db, item: Item, house: string, room: Room) {
+  const { data, error } = await db
     .from("inventory_items")
-    .select("id", { count: "exact", head: true })
+    .select(
+      "id, vintage_year, bottle_size_ml, purchase_price, regular_price, currency, purchased_at, vendor_id, is_gift, gift_from, price_source, price_note, vintage_rating, vintage_notes, personal_wine_rating, personal_vintage_rating, photo_urls, storage_house, storage_compartment, storage_location",
+    )
     .eq("wine_id", item.wine_id)
     .eq("status", "sealed")
     .eq("storage_room", room)
-    .neq("id", item.id)
-    .eq("is_gift", item.is_gift);
-  for (const [col, v] of [
-    ["vintage_year", item.vintage_year],
-    ["bottle_size_ml", item.bottle_size_ml],
-    ["purchase_price", item.purchase_price],
-    ["regular_price", item.regular_price],
-    ["purchased_at", item.purchased_at],
-    ["vendor_id", item.vendor_id],
-  ] as const) {
-    q = eqOrNull(q, col, v);
-  }
-  const { count, error } = await q;
+    .neq("id", item.id);
   if (error) throw error;
-  return (count ?? 0) > 0;
+  return (data ?? []).some(
+    (b) =>
+      b.storage_house === house &&
+      !b.storage_compartment &&
+      !b.storage_location &&
+      SAME.every((k) => (b[k] ?? null) === (item[k] ?? null)) &&
+      KEEP.every((k) => item[k] == null || b[k] === item[k]) &&
+      (item.photo_urls ?? []).every((p) => (b.photo_urls ?? []).includes(p)),
+  );
 }
 
 async function prepareMove(db: Db, itemId: string, room: Room, count?: number): Promise<PreparedEdit> {
@@ -399,8 +400,9 @@ async function prepareMove(db: Db, itemId: string, room: Room, count?: number): 
   const n = count ?? total;
   if (!Number.isInteger(n) || n < 1 || n > total) return fail(`Anzahl: bitte 1–${total}.`);
   const partial = n < total;
+  const house = item.storage_house ?? "Zuhause";
   const notes = partial ? [`${bottles(total - n)} ${total - n === 1 ? "bleibt" : "bleiben"} ${inRoom(item.storage_room)}.`] : [];
-  if (item.status === "sealed" && (await sameBatchAt(db, item, room))) {
+  if (item.status === "sealed" && (await sameBatchAt(db, item, house, room))) {
     notes.push(`${inRoom(room).replace(/^./, (c) => c.toUpperCase())} liegt schon eine gleiche Charge – die Flaschen kommen dazu.`);
   }
 
@@ -420,7 +422,7 @@ async function prepareMove(db: Db, itemId: string, room: Room, count?: number): 
       const { error } = await db.rpc("move_bottles", {
         p_item_id: itemId,
         p_quantity: n,
-        p_house: item.storage_house ?? "Zuhause",
+        p_house: house,
         p_room: room,
       });
       if (error) throw error;

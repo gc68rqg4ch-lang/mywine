@@ -299,6 +299,8 @@ Löschen heisst „falsch erfasst“, nicht „getrunken“ (`src/lib/edit/delet
 
 - Charge mit `quantity > 1` → `quantity - 1`, plus neue Position (`quantity 1`, `status open`) mit den Daten der Charge
 - Charge mit `quantity = 1` → die Position selbst wird `open` (es bleibt keine Zeile mit 0 Flaschen zurück)
+- Aufteilen (Öffnen, Verschieben, Verschenken) kopiert immer die ganze Zeile. Zusammengeführt wird nur, wenn dabei
+  keine Angaben verloren gehen (Preis-Herkunft, Bewertungen, Jahrgangsnotizen, Fotos) – sonst eigene Charge.
 - In beiden Fällen wird `open_bottle_details` mit Füllstand und Öffnungsdatum angelegt
 
 Die Funktion ist `security invoker`, d. h. die RLS-Policies (`private.is_member()`) greifen wie bei direkten Zugriffen.
