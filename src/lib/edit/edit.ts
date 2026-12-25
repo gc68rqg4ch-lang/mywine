@@ -208,6 +208,9 @@ const vintageRpc = (db: Db, wineId: string, from: number | null, to: number | nu
     ...(itemId ? { p_item_id: itemId } : {}),
   });
 
+/** Regel von change_vintage fürs Trinkfenster (als Ganzes aus einer Zeile, bei gleicher Quelle das Ziel). */
+const MERGE_WINDOW_NOTE = "Haben beide ein Trinkfenster, gilt das mit der besseren Quelle: von Hand vor Etikett vor Recherche vor Schätzung.";
+
 async function prepareVintage(db: Db, wineId: string, from: number | null, to: number | null): Promise<PreparedEdit> {
   const wine = await loadWine(db, wineId);
   if (!wine) return fail("Diesen Wein gibt es nicht mehr.");
@@ -220,7 +223,7 @@ async function prepareVintage(db: Db, wineId: string, from: number | null, to: n
     "Alles dieses Jahrgangs zieht mit: Flaschen, Bewertungen, Verkostungen, Trinkfenster, Rebsorten und Fotos.",
     ...(target.any
       ? [
-          `Jahrgang ${yearText(to)} gibt es schon – beide werden zusammengeführt. Vorhandene Angaben von ${yearText(to)} bleiben, leere werden ergänzt.`,
+          `Jahrgang ${yearText(to)} gibt es schon – beide werden zusammengeführt. Vorhandene Angaben von ${yearText(to)} bleiben, leere werden ergänzt. ${MERGE_WINDOW_NOTE}`,
         ]
       : []),
   ];

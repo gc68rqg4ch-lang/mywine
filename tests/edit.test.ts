@@ -134,7 +134,7 @@ test("Verschieben: Hinweis aufs Zusammenführen nur, wenn move_bottles wirklich 
 
 test("Jahrgang: Ziel existiert → Hinweis aufs Zusammenführen; ausführen über change_vintage", async () => {
   const merge = await prepareEdit(db, { kind: "vintage", wineId: W, from: 2019, to: 2018 });
-  assert.ok(merge.ok && merge.preview.notes.some((n) => /zusammengeführt/.test(n)));
+  assert.ok(merge.ok && merge.preview.notes.some((n) => /zusammengeführt.*von Hand vor Etikett vor Recherche vor Schätzung/.test(n)));
   const done = await applyEdit(db, { kind: "vintage", wineId: W, from: 2019, to: 2018 });
   assert.ok(done.ok && /zusammengeführt/.test(done.message));
   assert.deepEqual(rpcCalls.at(-1), { p_wine_id: W, p_from: 2019, p_to: 2018 });

@@ -443,7 +443,9 @@ Das Journal (`inventory_events`) schreibt die DB per Trigger – der Bot schreib
   Begründung. Herkunft in `wine_vintages.drink_window_source` (label / research / estimate / manual) und
   `drink_window_note` (Migration `wine_vintages_drink_window_source`; bestehende: „Haltbar bis …“ → label, sonst
   manual). Rangfolge (`decideDrinkWindow`): manual und label nie automatisch überschreiben, research ersetzt
-  estimate, estimate ersetzt nichts, research ≠ manual → Vorschlag. Ablaufdatum → label; von Hand in der App bzw.
+  estimate, estimate ersetzt nichts, research ≠ manual → Vorschlag. Beim
+  Zusammenführen von Jahrgängen (`change_vintage`) gilt das Fenster als Ganzes: manual vor label vor research vor
+  estimate, bei gleicher Quelle das des Ziels. Ablaufdatum → label; von Hand in der App bzw.
   per Chat → manual; übernommener Vorschlag → research. Anzeige: Weinseite „≈ 2024–2030 · geschätzt“ (Begründung
   als Tooltip), Listen „Trinkreif · ≈ … (geschätzt)“ (Gruppierung „Trinkreife“ zählt Schätzungen mit), Bot
   Zusammenfassung und ℹ️ Details mit „≈“ sowie „bald trinken“ (bis = dieses Jahr) bzw. „über dem Höhepunkt“.
