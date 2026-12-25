@@ -43,9 +43,9 @@ export async function saveTasteProfile(
   if (existing?.source === "manual" && s.onlyResearch) return "manual";
   const row = {
     ...toRow(s.profile),
-    aromas: s.profile.aromas as Json,
-    sources: s.profile.sources as unknown as Json,
-    evidence: s.profile.evidence as unknown as Json,
+    aromas: s.profile.aromas as NonNullable<Json>,
+    sources: s.profile.sources as unknown as NonNullable<Json>,
+    evidence: s.profile.evidence as unknown as NonNullable<Json>,
     source: s.source,
     ...(s.source === "research" ? { researched_at: new Date().toISOString() } : {}),
   };

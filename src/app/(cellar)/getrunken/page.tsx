@@ -16,6 +16,7 @@ import {
   formatVintages,
   type GroupBy,
 } from "@/lib/cellar/overview";
+import { givenBottles } from "@/lib/cellar/given";
 import { buildDrunkEntries, drunkTotals, type DrunkBottle, type DrunkEntry, type RatingRow } from "@/lib/cellar/lists";
 import { asWineType, formatDate, formatStarNumber, todayIso } from "@/lib/format";
 import { loadLabelPhotos } from "@/lib/media/store";
@@ -38,7 +39,7 @@ export default async function DrunkBottlesPage({ searchParams }: PageProps<"/get
   const [{ supabase }, { filter }] = await Promise.all([getMemberSession(), getLocationFilter()]);
   const year = todayIso().slice(0, 4);
 
-  const [{ data, error }, withoutRoom, persons] = await Promise.all([
+  const [{ data, error }, withoutRoom, persons, given] = await Promise.all([
     withLocation(
       supabase
         .from("inventory_items")
@@ -52,8 +53,12 @@ export default async function DrunkBottlesPage({ searchParams }: PageProps<"/get
       ? supabase.from("inventory_items").select("id", { count: "exact", head: true }).eq("status", "drunk").is("storage_room", null)
       : Promise.resolve({ count: 0 }),
     supabase.from("persons").select("name").order("sort_order"),
+    // Verschenkte Flaschen (eigene Seite, ohne Lagerort-Filter): nur die Anzahl für den Link.
+    supabase.from("inventory_items").select("quantity").eq("status", "given_away"),
   ]);
   if (error) throw error;
+  if (given.error) throw given.error;
+  const givenCount = givenBottles(given.data ?? []);
 
   const bottles: DrunkBottle[] = (data ?? []).flatMap((r) =>
     r.wine
@@ -138,6 +143,14 @@ export default async function DrunkBottlesPage({ searchParams }: PageProps<"/get
           ))}
         </div>
       </section>
+
+      {givenCount > 0 && (
+        <div>
+          <Link href="/verschenkt" className="btn btn-sm">
+            🎁 Verschenkt ({givenCount})
+          </Link>
+        </div>
+      )}
 
       <ListView
         basePath="/getrunken"

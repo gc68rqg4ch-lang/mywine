@@ -15,6 +15,8 @@
 //   I:<subj>:<l>              Details zum Jahrgang        M:<subj>:<l>            Fotos nachreichen (📷 Foto)
 //   Md:<subj>:<l>             📎 Dokument (nächstes PDF gehört zu diesem Wein)
 //   B:<subj>:<l>              Bearbeiten: was ändern?     U:<subj>:<bereich>:<l>  Bereich gewählt (EDIT_AREAS)
+//   Ga:<subj>:<l>             🎁 Verschenken: Charge wählen
+//   Gb:<charge>:<n|->:<l>     🎁 Verschenken: Anzahl wählen (-) bzw. gewählt, dann „An wen?“
 //   H:<subj>:<l>              Nachrecherchieren (Abweichungen danach mit [Ja] [Nein])
 // subj = o<item> oder v<wine>.<jahr|->; person = Anfang der Personen-UUID (8 Zeichen).
 
@@ -117,6 +119,10 @@ export type MenuAction =
   | { op: "delBottles"; subject: Subject; back: ListRef }
   /** 🗑 Flaschen löschen: Anzahl wählen (count null) bzw. nachfragen (count) */
   | { op: "delCount"; itemId: string; count: number | null; back: ListRef }
+  /** 🎁 Verschenken: Charge wählen (bei nur einer gleich weiter) */
+  | { op: "give"; subject: Subject; back: ListRef }
+  /** 🎁 Verschenken: Anzahl wählen (count null) bzw. gewählt → „An wen?“ */
+  | { op: "giveCount"; itemId: string; count: number | null; back: ListRef }
   /** 🗑 Wein löschen: Übersicht, dann „Ja, endgültig löschen“ / „Abbrechen“ */
   | { op: "delWine"; subject: Subject; back: ListRef };
 
@@ -273,13 +279,17 @@ export function encodeMenu(a: MenuAction): string {
       return `C:${encodeSubject(a.subject)}:${l}`;
     case "delCount":
       return `Z:${a.itemId}:${a.count ?? "-"}:${l}`;
+    case "give":
+      return `Ga:${encodeSubject(a.subject)}:${l}`;
+    case "giveCount":
+      return `Gb:${a.itemId}:${a.count ?? "-"}:${l}`;
     case "delWine":
       return `J:${encodeSubject(a.subject)}:${l}`;
   }
 }
 
 export function isMenuCallback(data: string | undefined) {
-  return /^([LWVOGFPDXNQRSTEKIMBUHCZJ]|Md|Ou):/.test(data ?? "");
+  return /^([LWVOGFPDXNQRSTEKIMBUHCZJ]|Md|Ou|Ga|Gb):/.test(data ?? "");
 }
 
 export function decodeMenu(data: string | undefined): MenuAction | null {
@@ -337,11 +347,12 @@ export function decodeMenu(data: string | undefined): MenuAction | null {
     case "M":
     case "Md":
     case "B":
+    case "Ga":
     case "H": {
       const subject = decodeSubject(f[0]);
       const b = back(1);
       if (!subject || !b) return null;
-      const kind = ({ T: "tasting", E: "tell", I: "details", M: "photo", Md: "doc", B: "edit", H: "research" } as const)[op];
+      const kind = ({ T: "tasting", E: "tell", I: "details", M: "photo", Md: "doc", B: "edit", Ga: "give", H: "research" } as const)[op];
       return { op: kind, subject, back: b };
     }
     case "C":
@@ -351,11 +362,12 @@ export function decodeMenu(data: string | undefined): MenuAction | null {
       if (!subject || !b) return null;
       return op === "C" ? { op: "delBottles", subject, back: b } : { op: "delWine", subject, back: b };
     }
+    case "Gb":
     case "Z": {
       const b = back(2);
       const count = f[1] === "-" ? null : Number(f[1]);
       if (!UUID_RE.test(id) || !b || (count !== null && !(Number.isInteger(count) && count >= 1 && count <= 999))) return null;
-      return { op: "delCount", itemId: id, count, back: b };
+      return { op: op === "Z" ? "delCount" : "giveCount", itemId: id, count, back: b };
     }
     case "U": {
       const subject = decodeSubject(f[0]);

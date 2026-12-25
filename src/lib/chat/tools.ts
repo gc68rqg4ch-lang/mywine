@@ -362,7 +362,7 @@ export function chatTools(
 
     betaZodTool({
       name: "recent_journal",
-      description: "Letzte Einträge im Journal: Käufe, Öffnen, Füllstand, Ausgetrunken, Umlagern.",
+      description: "Letzte Einträge im Journal: Käufe, Öffnen, Füllstand, Ausgetrunken, Verschenkt (given_away; note = an wen), Umlagern.",
       inputSchema: z.object({ limit: z.number().int().min(1).max(30).optional() }),
       run: async ({ limit }) => {
         const { data, error } = await db

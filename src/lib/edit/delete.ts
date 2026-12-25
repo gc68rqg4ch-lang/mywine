@@ -14,7 +14,7 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` :
 async function loadPosition(db: Db, itemId: string) {
   const { data, error } = await db
     .from("inventory_items")
-    .select("id, wine_id, vintage_year, status, quantity, storage_room, drunk_at, wine:wines(name, producer)")
+    .select("id, wine_id, vintage_year, status, quantity, storage_room, drunk_at, given_at, given_to, wine:wines(name, producer)")
     .eq("id", itemId)
     .maybeSingle();
   if (error) throw error;
@@ -43,8 +43,14 @@ export async function prepareDeleteBottles(db: Db, itemId: string, count?: numbe
     async () => {
       const { data: left, error } = await db.rpc("delete_bottles", { p_item_id: item.id, p_quantity: count == null ? undefined : n });
       if (error) throw error;
-      const what = item.status === "open" ? "die offene Flasche" : item.status === "drunk" ? plural(n, "getrunkene Flasche", "getrunkene Flaschen") : plural(n, "Flasche", "Flaschen");
-      return left ? `${what} gelöscht (noch ${plural(left, "Flasche", "Flaschen")} in der Charge)` : `${what} gelöscht`;
+      const what = {
+        sealed: plural(n, "Flasche", "Flaschen"),
+        open: "die offene Flasche",
+        drunk: plural(n, "getrunkene Flasche", "getrunkene Flaschen"),
+        given_away: plural(n, "verschenkte Flasche", "verschenkte Flaschen"),
+      }[item.status];
+      return left
+        ? `${what} gelöscht (noch ${item.status === "given_away" ? plural(left, "verschenkte Flasche", "verschenkte Flaschen") : `${plural(left, "Flasche", "Flaschen")} in der Charge`})` : `${what} gelöscht`;
     },
     item.vintage_year,
   );
@@ -79,7 +85,7 @@ export async function loadWineDeleteSummary(
   const sum = (status: string) => (items.data ?? []).filter((i) => i.status === status).reduce((s, i) => s + i.quantity, 0);
   const documents = (media.data ?? []).filter((m) => m.kind === "document").length;
   return {
-    bottles: { sealed: sum("sealed"), open: sum("open"), drunk: sum("drunk") },
+    bottles: { sealed: sum("sealed"), open: sum("open"), drunk: sum("drunk"), given_away: sum("given_away") },
     ratings,
     tastings,
     encounters,

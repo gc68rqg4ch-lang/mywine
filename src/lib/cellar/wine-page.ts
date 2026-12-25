@@ -24,6 +24,7 @@ export type PageItem = {
   status: InventoryStatus;
   quantity: number;
   drunk_at: string | null;
+  given_at?: string | null;
 };
 
 export type VintageOption = {
@@ -31,16 +32,17 @@ export type VintageOption = {
   sealed: number;
   open: number;
   drunk: number;
+  given_away: number;
   /** Nur verkostet (keine Flaschen dieses Jahrgangs). */
   tastedOnly?: boolean;
 };
 
-/** Alle Jahrgänge des Weins (auch nur getrunkene), aufsteigend, ohne Jahrgang zuletzt. */
+/** Alle Jahrgänge des Weins (auch nur getrunkene oder verschenkte), aufsteigend, ohne Jahrgang zuletzt. */
 export function vintageOptions(items: PageItem[]): VintageOption[] {
   const map = new Map<number | null, VintageOption>();
   for (const i of items) {
-    const o = map.get(i.vintage_year) ?? { year: i.vintage_year, sealed: 0, open: 0, drunk: 0 };
-    o[i.status === "sealed" ? "sealed" : i.status] += i.quantity;
+    const o = map.get(i.vintage_year) ?? { year: i.vintage_year, sealed: 0, open: 0, drunk: 0, given_away: 0 };
+    o[i.status] += i.quantity;
     map.set(i.vintage_year, o);
   }
   return [...map.values()].sort((a, b) => (a.year == null ? 1 : b.year == null ? -1 : a.year - b.year));
@@ -50,28 +52,29 @@ export function vintageOptions(items: PageItem[]): VintageOption[] {
 export function withTastedYears(options: VintageOption[], tastedYears: (number | null)[]): VintageOption[] {
   const extra = [...new Set(tastedYears)]
     .filter((y) => !options.some((o) => o.year === y))
-    .map((year) => ({ year, sealed: 0, open: 0, drunk: 0, tastedOnly: true }));
+    .map((year) => ({ year, sealed: 0, open: 0, drunk: 0, given_away: 0, tastedOnly: true }));
   return [...options, ...extra].sort((a, b) => (a.year == null ? 1 : b.year == null ? -1 : a.year - b.year));
 }
 
 /**
  * Gewählter Jahrgang: der angefragte, falls vorhanden; sonst der älteste mit Flaschen im
- * Bestand (offen oder ungeöffnet), sonst der zuletzt getrunkene.
+ * Bestand (offen oder ungeöffnet), sonst der zuletzt getrunkene bzw. verschenkte.
  */
 export function pickVintage(options: VintageOption[], requested: number | null | undefined, items: PageItem[]) {
   if (requested !== undefined && options.some((o) => o.year === requested)) return requested;
   const inCellar = options.find((o) => o.sealed + o.open > 0);
   if (inCellar) return inCellar.year;
-  const lastDrunk = [...items].sort((a, b) => (b.drunk_at ?? "").localeCompare(a.drunk_at ?? ""))[0];
-  return lastDrunk?.vintage_year ?? options[0]?.year ?? null;
+  const goneAt = (i: PageItem) => i.drunk_at ?? i.given_at ?? "";
+  const lastGone = [...items].sort((a, b) => goneAt(b).localeCompare(goneAt(a)))[0];
+  return lastGone?.vintage_year ?? options[0]?.year ?? null;
 }
 
 /**
  * Flasche, an der jahrgangsbezogene Aktionen hängen (Bewertung, Rebsorten, Verkostung):
- * offen vor ungeöffnet vor zuletzt getrunken.
+ * offen vor ungeöffnet vor zuletzt getrunken vor verschenkt.
  */
 export function anchorItem<T extends PageItem>(items: T[]): T | null {
-  const rank: Record<InventoryStatus, number> = { open: 0, sealed: 1, drunk: 2 };
+  const rank: Record<InventoryStatus, number> = { open: 0, sealed: 1, drunk: 2, given_away: 3 };
   return (
     [...items].sort(
       (a, b) => rank[a.status] - rank[b.status] || (b.drunk_at ?? "").localeCompare(a.drunk_at ?? ""),

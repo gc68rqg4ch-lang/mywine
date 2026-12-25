@@ -62,7 +62,7 @@ import { loadLabelImages } from "./images";
 import { mainOptions, spiritStart, storeSpiritFields } from "./spirit-flow";
 import { scheduleSpiritResearch } from "@/lib/research/spirit-auto";
 import { scheduleOpenKeep } from "@/lib/research/open-keep-auto";
-import { releaseHeldPriceQuestions, schedulePriceSearch, updateItemPrices } from "@/lib/research/price";
+import { releaseHeldPriceQuestions, isGivenAway, schedulePriceSearch, updateItemPrices } from "@/lib/research/price";
 import type { SpiritCategory } from "@/lib/spirits/categories";
 import { needsVintage, type IngestState, type IngestStep, type WineProposal } from "./schema";
 import { completeWineName } from "./wine-names";
@@ -719,6 +719,13 @@ async function savePriceFollowup(db: AdminClient, job: IngestJob, chatId: number
   try {
     const itemId = state.price_followup!.item_id;
     const search = state.price_search;
+    // Inzwischen verschenkt: keine Suche mehr – die Preise bleiben, wie sie sind.
+    if (search && (await isGivenAway(db, itemId))) {
+      await advanceJob(db, job, "saving", { step: "done" }, { status: "confirmed", inventory_item_id: itemId });
+      await sendMessage(chatId, T.priceSearchGivenAway(state.price_followup?.label ?? ""));
+      await releaseHeldPriceQuestions(db, chatId);
+      return;
+    }
     // 🤷 (Preis suchen): was gesucht wird, wird zuerst geleert – die Suche füllt nur leere Felder.
     const values =
       search === "both"

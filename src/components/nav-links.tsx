@@ -15,7 +15,7 @@ export function NavLinks({ openCount }: { openCount: number }) {
       badge: openCount,
       active: pathname.startsWith("/offen"),
     },
-    { href: "/getrunken", label: "Getrunken", active: pathname.startsWith("/getrunken") },
+    { href: "/getrunken", label: "Getrunken", active: pathname.startsWith("/getrunken") || pathname.startsWith("/verschenkt") },
     { href: "/verkostet", label: "Verkostet", active: pathname.startsWith("/verkostet") },
     { href: "/recherche", label: "🔎", long: "Recherche", active: pathname.startsWith("/recherche") },
   ];

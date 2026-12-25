@@ -80,7 +80,9 @@ export type WineGaps = {
 /** Status für verkostete Jahrgänge (wine_encounters) – zählen nur im Umfang „alle“. */
 export const TASTED = "tasted";
 
-const inScope = (status: string, scope: ResearchScope) => scope === "all" || status === "sealed" || status === "open";
+/** „Alle“ heisst Bestand, getrunken und verkostet – für verschenkte Flaschen wird nichts recherchiert. */
+const inScope = (status: string, scope: ResearchScope) =>
+  scope === "all" ? status !== "given_away" : status === "sealed" || status === "open";
 
 /** Lücken eines Weins für die Jahrgänge mit Flaschen (bzw. verkostet) im gewählten Umfang; null = keine im Umfang. */
 export function wineGaps(

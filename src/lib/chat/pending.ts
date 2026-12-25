@@ -51,6 +51,8 @@ export function flowSubject(job: Pick<Job, "source" | "extracted">): FlowSubject
       return { kind: "proposal", text: `${(x.text ?? "").slice(0, 60)}${(x.text?.length ?? 0) > 60 ? "…" : ""}` };
     case "telegram_tasting":
       return { kind: "tasting", wine: x.title ?? null };
+    case "telegram_give":
+      return { kind: "give", wine: x.title ?? null };
     case "telegram_attach":
       return { kind: "photos" };
     case "telegram_document":

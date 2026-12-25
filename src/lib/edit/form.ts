@@ -152,6 +152,14 @@ function grapeRows(raw: string): GrapeShare[] {
   return shares;
 }
 
+/** Verschenkte Flaschen: „Verschenkt am“ und „An wen“ – nur Felder, die im Formular stehen. */
+const givenEdit = (r: ReturnType<typeof reader>, itemId: string): Edit => ({
+  kind: "editGivenAway",
+  itemId,
+  ...(r.has("givenAt") ? { givenAt: r.text("givenAt") } : {}),
+  ...(r.has("givenTo") ? { givenTo: r.text("givenTo") || null } : {}),
+});
+
 /** Liest die Bearbeitung(en) eines Formulars (Feld „kind“). */
 export function editsFromForm(form: FormData): Edit[] | { error: string } {
   const r = reader(form);
@@ -226,6 +234,8 @@ export function editsFromForm(form: FormData): Edit[] | { error: string } {
         }
         if (r.has("reopen")) edits.push({ kind: "reopen", itemId, fill: r.int("reopenFill", "Füllstand") ?? 0 });
         else if (r.has("drunkOn")) edits.push({ kind: "drunkBottle", itemId, drunkOn: r.text("drunkOn") });
+        // Verschenkte Flaschen: Datum und Empfänger (leer = ohne).
+        if (r.has("givenAt") || r.has("givenTo")) edits.push(givenEdit(r, itemId));
         return edits;
       }
       case "deleteBatch":
@@ -242,6 +252,23 @@ export function editsFromForm(form: FormData): Edit[] | { error: string } {
         const openedOn = r.text("openedOn");
         return [{ kind: "openBottle", itemId: r.id("itemId"), ...(fill != null ? { fill } : {}), ...(openedOn ? { openedOn } : {}) }];
       }
+      case "giveAway": {
+        const count = r.has("count") ? r.int("count", "Anzahl") : null;
+        const givenAt = r.text("givenAt");
+        return [
+          {
+            kind: "giveAway",
+            itemId: r.id("itemId"),
+            count: count ?? 1,
+            ...(givenAt ? { givenAt } : {}),
+            givenTo: r.text("givenTo") || null,
+          },
+        ];
+      }
+      case "editGivenAway":
+        return [givenEdit(r, r.id("itemId"))];
+      case "undoGiveAway":
+        return [{ kind: "undoGiveAway", itemId: r.id("itemId") }];
       case "drunkBottle":
         return [{ kind: "drunkBottle", itemId: r.id("itemId"), drunkOn: r.text("drunkOn") }];
       case "reopen":

@@ -82,7 +82,7 @@ async function resolveItem(db: AdminClient, subject: Subject) {
   let q = db.from("inventory_items").select("id, wine_id, vintage_year, status, drunk_at").eq("wine_id", subject.wineId);
   q = subject.year == null ? q.is("vintage_year", null) : q.eq("vintage_year", subject.year);
   const { data } = await q;
-  const order = { open: 0, sealed: 1, drunk: 2 } as const;
+  const order = { open: 0, sealed: 1, drunk: 2, given_away: 3 } as const;
   return (
     [...(data ?? [])].sort(
       (a, b) => order[a.status] - order[b.status] || (b.drunk_at ?? "").localeCompare(a.drunk_at ?? ""),

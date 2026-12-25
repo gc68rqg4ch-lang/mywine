@@ -46,7 +46,7 @@ export function tastingRow(input: {
     quality_level: quality,
     quality_points: currentScore(sat),
     readiness,
-    sat: sat as unknown as Json,
+    sat: sat as unknown as NonNullable<Json>,
     notes: sat.notes.trim() || null,
     source: input.source,
   } satisfies TablesInsert<"wine_tastings">;

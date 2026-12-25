@@ -21,6 +21,7 @@ export type Database = {
           notified_on: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           extra_usd?: number
           month: string
@@ -51,6 +52,7 @@ export type Database = {
           web_searches: number
           wine_id: string | null
         }
+        ComputedFields: never
         Insert: {
           cache_read_tokens?: number
           cache_write_tokens?: number
@@ -117,6 +119,7 @@ export type Database = {
           created_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           user_id: string
@@ -138,8 +141,9 @@ export type Database = {
           person_id: string
           status: string
           text: string | null
-          wines: Json
+          wines: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           error?: string | null
@@ -150,7 +154,7 @@ export type Database = {
           person_id: string
           status?: string
           text?: string | null
-          wines?: Json
+          wines?: NonNullable<Json>
         }
         Update: {
           created_at?: string
@@ -162,7 +166,7 @@ export type Database = {
           person_id?: string
           status?: string
           text?: string | null
-          wines?: Json
+          wines?: NonNullable<Json>
         }
         Relationships: [
           {
@@ -190,6 +194,7 @@ export type Database = {
           telegram_message_ids: number[]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           confidence?: number | null
           created_at?: string
@@ -287,6 +292,7 @@ export type Database = {
           vintage_year: number | null
           wine_id: string
         }
+        ComputedFields: never
         Insert: {
           bottle_size_ml?: number | null
           created_at?: string
@@ -395,6 +401,8 @@ export type Database = {
           currency: string | null
           drunk_at: string | null
           gift_from: string | null
+          given_at: string | null
+          given_to: string | null
           id: string
           is_gift: boolean
           personal_vintage_rating: number | null
@@ -418,12 +426,15 @@ export type Database = {
           vintage_year: number | null
           wine_id: string
         }
+        ComputedFields: never
         Insert: {
           bottle_size_ml?: number | null
           created_at?: string
           currency?: string | null
           drunk_at?: string | null
           gift_from?: string | null
+          given_at?: string | null
+          given_to?: string | null
           id?: string
           is_gift?: boolean
           personal_vintage_rating?: number | null
@@ -453,6 +464,8 @@ export type Database = {
           currency?: string | null
           drunk_at?: string | null
           gift_from?: string | null
+          given_at?: string | null
+          given_to?: string | null
           id?: string
           is_gift?: boolean
           personal_vintage_rating?: number | null
@@ -525,6 +538,7 @@ export type Database = {
           used_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           attempts?: number
           code_hash: string
@@ -557,6 +571,7 @@ export type Database = {
           source: string
           swiss: boolean
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           display_name: string
@@ -586,6 +601,7 @@ export type Database = {
           notes: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           date_opened?: string | null
@@ -628,6 +644,7 @@ export type Database = {
           telegram_user_id: number | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -656,6 +673,7 @@ export type Database = {
           kind: string | null
           name: string
         }
+        ComputedFields: never
         Insert: {
           city?: string | null
           created_at?: string
@@ -687,7 +705,7 @@ export type Database = {
           id: string
           kind: string
           notified_at: string | null
-          params: Json
+          params: NonNullable<Json>
           position: number
           result: Json | null
           run_id: string
@@ -697,6 +715,7 @@ export type Database = {
           vintage_year: number | null
           wine_id: string
         }
+        ComputedFields: never
         Insert: {
           attempts?: number
           created_at?: string
@@ -707,7 +726,7 @@ export type Database = {
           id?: string
           kind: string
           notified_at?: string | null
-          params?: Json
+          params?: NonNullable<Json>
           position?: number
           result?: Json | null
           run_id: string
@@ -727,7 +746,7 @@ export type Database = {
           id?: string
           kind?: string
           notified_at?: string | null
-          params?: Json
+          params?: NonNullable<Json>
           position?: number
           result?: Json | null
           run_id?: string
@@ -785,10 +804,11 @@ export type Database = {
           id: string
           source_note: string | null
           status: string
-          suggested_value: Json
+          suggested_value: NonNullable<Json>
           vintage_year: number | null
           wine_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           current_value?: Json | null
@@ -798,7 +818,7 @@ export type Database = {
           id?: string
           source_note?: string | null
           status?: string
-          suggested_value: Json
+          suggested_value: NonNullable<Json>
           vintage_year?: number | null
           wine_id: string
         }
@@ -811,7 +831,7 @@ export type Database = {
           id?: string
           source_note?: string | null
           status?: string
-          suggested_value?: Json
+          suggested_value?: NonNullable<Json>
           vintage_year?: number | null
           wine_id?: string
         }
@@ -859,6 +879,7 @@ export type Database = {
           locked_until: string | null
           owner: string | null
         }
+        ComputedFields: never
         Insert: {
           id: number
           locked_until?: string | null
@@ -880,6 +901,7 @@ export type Database = {
           sort_order: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -914,6 +936,7 @@ export type Database = {
           id: number
           role: string
         }
+        ComputedFields: never
         Insert: {
           chat_id: number
           content: string
@@ -938,6 +961,7 @@ export type Database = {
           id: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           archived?: boolean
           created_at?: string
@@ -972,6 +996,7 @@ export type Database = {
           vintage_year: number | null
           wine_id: string
         }
+        ComputedFields: never
         Insert: {
           companions?: string | null
           created_at?: string
@@ -1063,6 +1088,7 @@ export type Database = {
           vintage_year: number | null
           wine_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           grape: string
@@ -1131,6 +1157,7 @@ export type Database = {
           vintage_year: number | null
           wine_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           file_name?: string | null
@@ -1219,6 +1246,7 @@ export type Database = {
           vintage_year: number | null
           wine_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           encounter_id?: string | null
@@ -1310,11 +1338,11 @@ export type Database = {
         Row: {
           acidity: string | null
           alcohol: string | null
-          aromas: Json
+          aromas: NonNullable<Json>
           body: string | null
           confidence: string | null
           created_at: string
-          evidence: Json
+          evidence: NonNullable<Json>
           finish: string | null
           flavour_intensity: string | null
           food_pairing: string[]
@@ -1322,7 +1350,7 @@ export type Database = {
           researched_at: string | null
           source: string
           source_note: string | null
-          sources: Json
+          sources: NonNullable<Json>
           style_summary: string | null
           sweetness: string | null
           tannin: string | null
@@ -1330,14 +1358,15 @@ export type Database = {
           vintage_year: number | null
           wine_id: string
         }
+        ComputedFields: never
         Insert: {
           acidity?: string | null
           alcohol?: string | null
-          aromas?: Json
+          aromas?: NonNullable<Json>
           body?: string | null
           confidence?: string | null
           created_at?: string
-          evidence?: Json
+          evidence?: NonNullable<Json>
           finish?: string | null
           flavour_intensity?: string | null
           food_pairing?: string[]
@@ -1345,7 +1374,7 @@ export type Database = {
           researched_at?: string | null
           source?: string
           source_note?: string | null
-          sources?: Json
+          sources?: NonNullable<Json>
           style_summary?: string | null
           sweetness?: string | null
           tannin?: string | null
@@ -1356,11 +1385,11 @@ export type Database = {
         Update: {
           acidity?: string | null
           alcohol?: string | null
-          aromas?: Json
+          aromas?: NonNullable<Json>
           body?: string | null
           confidence?: string | null
           created_at?: string
-          evidence?: Json
+          evidence?: NonNullable<Json>
           finish?: string | null
           flavour_intensity?: string | null
           food_pairing?: string[]
@@ -1368,7 +1397,7 @@ export type Database = {
           researched_at?: string | null
           source?: string
           source_note?: string | null
-          sources?: Json
+          sources?: NonNullable<Json>
           style_summary?: string | null
           sweetness?: string | null
           tannin?: string | null
@@ -1419,7 +1448,7 @@ export type Database = {
           quality_level: string | null
           quality_points: number | null
           readiness: string | null
-          sat: Json
+          sat: NonNullable<Json>
           source: string
           tasted_at: string
           tool_version: string
@@ -1428,6 +1457,7 @@ export type Database = {
           wine_id: string
           wine_style: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           encounter_id?: string | null
@@ -1439,7 +1469,7 @@ export type Database = {
           quality_level?: string | null
           quality_points?: number | null
           readiness?: string | null
-          sat?: Json
+          sat?: NonNullable<Json>
           source?: string
           tasted_at?: string
           tool_version?: string
@@ -1459,7 +1489,7 @@ export type Database = {
           quality_level?: string | null
           quality_points?: number | null
           readiness?: string | null
-          sat?: Json
+          sat?: NonNullable<Json>
           source?: string
           tasted_at?: string
           tool_version?: string
@@ -1550,6 +1580,7 @@ export type Database = {
           vintage_year: number | null
           wine_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           drink_from_year?: number | null
@@ -1635,6 +1666,7 @@ export type Database = {
           type: Database["public"]["Enums"]["wine_type"] | null
           want_to_buy: boolean
         }
+        ComputedFields: never
         Insert: {
           age_years?: number | null
           alcohol_content?: number | null
@@ -1710,6 +1742,8 @@ export type Database = {
           drink_until_year: number | null
           drunk_at: string | null
           fill_level_percent: number | null
+          given_at: string | null
+          given_to: string | null
           grapes: string[] | null
           inventory_item_id: string | null
           is_gift: boolean | null
@@ -1740,6 +1774,7 @@ export type Database = {
           vintage_year: number | null
           wine_id: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "inventory_items_vendor_id_fkey"
@@ -1784,6 +1819,7 @@ export type Database = {
           vintages: number[] | null
           wine_id: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "wines_spirit_category_id_fkey"
@@ -1824,6 +1860,7 @@ export type Database = {
           vintage_year: number | null
           wine_id: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "inventory_items_wine_id_fkey"
@@ -1872,6 +1909,7 @@ export type Database = {
           vintage_year: number | null
           wine_id: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "wine_ratings_person_id_fkey"
@@ -1917,6 +1955,7 @@ export type Database = {
           storage_house: string | null
           storage_room: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       tasted_wines: {
@@ -1928,6 +1967,7 @@ export type Database = {
           want_to_buy: boolean | null
           wine_id: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
     }
@@ -1966,7 +2006,7 @@ export type Database = {
           id: string
           kind: string
           notified_at: string | null
-          params: Json
+          params: NonNullable<Json>
           position: number
           result: Json | null
           run_id: string
@@ -1983,9 +2023,12 @@ export type Database = {
           isSetofReturn: true
         }
       }
-      cleanup_daily_notes: { Args: never; Returns: number }
-      cleanup_login_codes: { Args: never; Returns: number }
-      cleanup_research_jobs: { Args: never; Returns: number }
+      cleanup_daily_notes: { Args: Record<PropertyKey, never>; Returns: number }
+      cleanup_login_codes: { Args: Record<PropertyKey, never>; Returns: number }
+      cleanup_research_jobs: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       delete_bottles: {
         Args: { p_item_id: string; p_quantity?: number }
         Returns: number
@@ -2002,7 +2045,19 @@ export type Database = {
         Args: { p_vintage_year?: number; p_wine_id: string }
         Returns: string
       }
-      expire_stale_ingest_jobs: { Args: never; Returns: number }
+      expire_stale_ingest_jobs: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      give_away_bottles: {
+        Args: {
+          p_given_at?: string
+          p_given_to?: string
+          p_item_id: string
+          p_quantity?: number
+        }
+        Returns: string
+      }
       move_bottles: {
         Args: {
           p_compartment?: string
@@ -2045,6 +2100,7 @@ export type Database = {
         }
       }
       spirit_bottle_empty: { Args: { p_item_id: string }; Returns: Json }
+      undo_give_away: { Args: { p_item_id: string }; Returns: string }
       undo_open_bottle: { Args: { p_item_id: string }; Returns: string }
     }
     Enums: {
@@ -2055,6 +2111,7 @@ export type Database = {
         | "drunk"
         | "moved"
         | "deleted"
+        | "given_away"
       ingest_status:
         | "received"
         | "processing"
@@ -2062,7 +2119,7 @@ export type Database = {
         | "confirmed"
         | "discarded"
         | "failed"
-      inventory_status: "sealed" | "open" | "drunk"
+      inventory_status: "sealed" | "open" | "drunk" | "given_away"
       media_kind: "label_front" | "label_back" | "photo" | "document"
       wine_type:
         | "red"
@@ -2207,6 +2264,7 @@ export const Constants = {
         "drunk",
         "moved",
         "deleted",
+        "given_away",
       ],
       ingest_status: [
         "received",
@@ -2216,7 +2274,7 @@ export const Constants = {
         "discarded",
         "failed",
       ],
-      inventory_status: ["sealed", "open", "drunk"],
+      inventory_status: ["sealed", "open", "drunk", "given_away"],
       media_kind: ["label_front", "label_back", "photo", "document"],
       wine_type: [
         "red",

@@ -28,7 +28,8 @@ export function editQuestion(preview: EditPreview, edit?: Edit) {
   if (edit && isDelete(edit)) {
     return `🗑 ${escapeHtml(previewLines(preview).join("\n"))}\n\n<b>${T.deleteQuestion}</b>`;
   }
-  return `✏️ ${escapeHtml(previewLines(preview).join("\n"))}\n\n${T.editQuestion}`;
+  const [emoji, question] = edit?.kind === "giveAway" ? ["🎁", T.giveQuestion] : edit?.kind === "undoGiveAway" ? ["↩️", T.undoGiveQuestion] : ["✏️", T.editQuestion];
+  return `${emoji} ${escapeHtml(previewLines(preview).join("\n"))}\n\n${question}`;
 }
 
 /** Knöpfe unter einem Vorschlag; beim Löschen „Löschen“ bzw. „Ja, endgültig löschen“ / „Abbrechen“. */

@@ -3,16 +3,19 @@
 
 import { originLabel } from "@/lib/cellar/overview";
 import { drinkWindowHint, drinkWindowText } from "@/lib/cellar/drink-window";
-import { daysSince, formatBottleSize, formatMoney, formatStarNumber, priceDiscount, type WineType } from "@/lib/format";
+import { daysSince, formatBottleSize, formatMoney, formatStarNumber, priceDiscount, type InventoryStatus, type WineType } from "@/lib/format";
+import { givenLine } from "@/lib/edit/give-away-text";
 import { typeEmoji } from "./menu-view";
 
 export type DetailBottle = {
-  status: "sealed" | "open" | "drunk";
+  status: InventoryStatus;
   quantity: number;
   storage_room: string | null;
   bottle_size_ml: number | null;
   fill_level_percent: number | null;
   date_opened: string | null;
+  given_at?: string | null;
+  given_to?: string | null;
   purchase_price: number | null;
   regular_price: number | null;
   currency: string | null;
@@ -86,11 +89,14 @@ export function wineDetailsText(d: WineDetails) {
   }
   const open = d.bottles.filter((b) => b.status === "open");
 
+  // Verschenkte Flaschen, neueste zuerst.
+  const given = d.bottles.filter((b) => b.status === "given_away").sort((a, b) => (b.given_at ?? "").localeCompare(a.given_at ?? ""));
+
   // Preise: je unterschiedlicher Kombination eine Angabe; bei mehreren mit Lagerort.
-  // Quelle: ungeöffnete Chargen, sonst offene, sonst getrunkene Flaschen.
+  // Quelle: ungeöffnete Chargen, sonst offene, sonst getrunkene, sonst verschenkte Flaschen.
   const hasPrice = (b: DetailBottle) => b.purchase_price != null || b.regular_price != null;
   const priceSource =
-    (["sealed", "open", "drunk"] as const)
+    (["sealed", "open", "drunk", "given_away"] as const)
       .map((status) => d.bottles.filter((b) => b.status === status && hasPrice(b)))
       .find((list) => list.length) ?? [];
   const prices = new Map<string, string[]>();
@@ -131,6 +137,7 @@ export function wineDetailsText(d: WineDetails) {
         ]),
       ),
     ),
+    ...given.map((b) => `🎁 Verschenkt: ${e(givenLine(b))}${size(b)}`),
     ...priceLines.map((p) => `💰 ${e(p)}`),
     d.ratings.length && `⭐ ${e(join(d.ratings.map((r) => `${r.person} ${formatStarNumber(r.rating)}`)))}`,
     d.taste && `👅 ${e(d.taste)}`,

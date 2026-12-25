@@ -131,6 +131,12 @@ export type Edit =
   | { kind: "drunkBottle"; itemId: string; drunkOn: string }
   /** Getrunkene Flasche wieder auf offen (mit Füllstand). */
   | { kind: "reopen"; itemId: string; fill: number }
+  /** Ungeöffnete Flaschen verschenken; Standard: 1 Flasche, heute (Zürich), ohne Empfänger. */
+  | { kind: "giveAway"; itemId: string; count?: number; givenAt?: string | null; givenTo?: string | null }
+  /** Verschenkte Flasche(n): Datum und/oder Empfänger (null = leeren). */
+  | { kind: "editGivenAway"; itemId: string; givenAt?: string; givenTo?: string | null }
+  /** Verschenken rückgängig: wieder ungeöffnet im Bestand. */
+  | { kind: "undoGiveAway"; itemId: string }
   /** Rebsorten mit % für einen Jahrgang (manuell). */
   | { kind: "grapes"; wineId: string; year: number | null; shares: GrapeShare[]; source?: "manual" | "research" }
   /** Bewertung setzen (rating) oder löschen (null, inkl. Verlauf). */

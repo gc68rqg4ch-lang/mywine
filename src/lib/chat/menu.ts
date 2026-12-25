@@ -14,7 +14,7 @@ import {
   formatVintages,
   type DrinkStatus,
 } from "@/lib/cellar/overview";
-import { asWineType, daysSince, formatBottleSize, formatDate, todayIso, wineName, zurichDate } from "@/lib/format";
+import { asWineType, daysSince, formatBottleSize, formatDate, formatMoney, todayIso, wineName, zurichDate } from "@/lib/format";
 import { keepLine, keepStatus, keepUntil, shortDate } from "@/lib/fortified/keep";
 import { spiritOpenNote } from "@/lib/spirits/tag";
 import { loadOpenKeep } from "@/lib/fortified/store";
@@ -40,6 +40,8 @@ import { startBotResearch } from "./research";
 import { executeProposal } from "./execute";
 import { editQuestion, proposalKeyboard, storeEditProposal } from "./edits";
 import { prepareEdit } from "@/lib/edit/edit";
+import { givenLine, givenSentence } from "@/lib/edit/give-away-text";
+import { startGiveAway } from "./give-away";
 import type { Edit } from "@/lib/edit/types";
 import { appendHistory } from "./history";
 import {
@@ -124,7 +126,7 @@ async function loadOpenBottles(db: AdminClient): Promise<OpenBottleRow[]> {
 async function loadItem(db: AdminClient, itemId: string) {
   const { data, error } = await db
     .from("cellar_overview")
-    .select("inventory_item_id, wine_id, producer, name, vintage_year, type, status, fill_level_percent, date_opened, bottle_size_ml")
+    .select("inventory_item_id, wine_id, producer, name, vintage_year, type, status, fill_level_percent, date_opened, bottle_size_ml, quantity, given_at, given_to")
     .eq("inventory_item_id", itemId)
     .maybeSingle();
   if (error) throw error;
@@ -474,7 +476,7 @@ async function vintageScreen(db: AdminClient, wineId: string, year: number | nul
                 { op: "item", itemId: b.itemId, back },
               ),
             ])),
-        ...(sealed ? [[btn("🍾 Öffnen", { op: "open", wineId, year, back })]] : []),
+        ...(sealed ? [[btn("🍾 Öffnen", { op: "open", wineId, year, back })], [btn("🎁 Verschenken", { op: "give", subject, back })]] : []),
         ...ratingButtons(ratings.persons, subject, back),
         [btn("📝 Verkostung", { op: "tasting", subject, back }), btn("ℹ️ Details", { op: "details", subject, back })],
         [btn("📷 Foto", { op: "photo", subject, back }), btn("📎 Dokument", { op: "doc", subject, back })],
@@ -496,6 +498,9 @@ async function itemScreen(db: AdminClient, itemId: string, back: ListRef, status
   const item = await loadItem(db, itemId);
   if (!item || !item.wine_id) return { text: withStatus(status, "Diese Flasche gibt es nicht mehr."), keyboard: { inline_keyboard: backRow(back) } };
   if (item.status === "sealed") return vintageScreen(db, item.wine_id, item.vintage_year, back, status);
+  if (item.status === "given_away") {
+    return { text: withStatus(status, `${itemHeader(item)}\n🎁 ${e(givenSentence(item))}`), keyboard: { inline_keyboard: backRow(back) } };
+  }
   if (item.status !== "open") {
     return { text: withStatus(status, `${itemHeader(item)}\nAusgetrunken.`), keyboard: { inline_keyboard: backRow(back) } };
   }
@@ -618,7 +623,7 @@ async function loadDetails(db: AdminClient, wineId: string, year: number | null)
     sameYear(
       db
         .from("cellar_overview")
-        .select("status, quantity, storage_room, bottle_size_ml, fill_level_percent, date_opened, purchase_price, regular_price, currency")
+        .select("status, quantity, storage_room, bottle_size_ml, fill_level_percent, date_opened, purchase_price, regular_price, currency, given_at, given_to")
         .eq("wine_id", wineId),
     ),
     sameYear(db.from("latest_wine_ratings").select("person_id, rating").eq("wine_id", wineId)),
@@ -760,7 +765,7 @@ async function claim(chatId: number, messageId: number) {
 // ---------------------------------------------------------------------------
 // 🗑 Löschen (unter ✏️ Bearbeiten): Position → Anzahl → Rückfrage mit „🗑 Löschen“ / „Abbrechen“
 
-const POSITION_LABEL = { sealed: "Charge", open: "Offen", drunk: "Getrunken" } as const;
+const POSITION_LABEL = { sealed: "Charge", open: "Offen", drunk: "Getrunken", given_away: "Verschenkt" } as const;
 const MAX_COUNT_BUTTONS = 6;
 
 async function deleteBottlesScreen(db: AdminClient, subject: Subject, back: ListRef): Promise<Screen> {
@@ -768,7 +773,7 @@ async function deleteBottlesScreen(db: AdminClient, subject: Subject, back: List
   if (!target) return subjectScreen(db, subject, back, "Wein nicht gefunden.");
   const base = await subjectScreen(db, subject, back);
   const header = base.text.split("\n").find((l) => l.startsWith("<b>")) ?? "";
-  let q = db.from("inventory_items").select("id, status, quantity, storage_room, drunk_at").eq("wine_id", target.wineId);
+  let q = db.from("inventory_items").select("id, status, quantity, storage_room, drunk_at, given_at, given_to").eq("wine_id", target.wineId);
   q = target.year == null ? q.is("vintage_year", null) : q.eq("vintage_year", target.year);
   const { data, error } = await q.order("status");
   if (error) throw error;
@@ -777,7 +782,11 @@ async function deleteBottlesScreen(db: AdminClient, subject: Subject, back: List
     [
       POSITION_LABEL[i.status],
       i.status === "sealed" ? `${i.quantity} Fl.` : null,
-      i.status === "drunk" ? (formatDate(zurichDate(i.drunk_at)) ?? "ohne Datum") : (i.storage_room ?? "ohne Lagerort"),
+      i.status === "given_away"
+        ? givenLine(i)
+        : i.status === "drunk"
+          ? (formatDate(zurichDate(i.drunk_at)) ?? "ohne Datum")
+          : (i.storage_room ?? "ohne Lagerort"),
     ]
       .filter(Boolean)
       .join(" · ");
@@ -824,6 +833,71 @@ async function deleteCountScreen(db: AdminClient, chatId: number, itemId: string
     text: editQuestion(prepared.preview, edit),
     keyboard: { inline_keyboard: [...proposalKeyboard(jobId, edit).inline_keyboard, [btn("‹ Zurück", { op: "delBottles", subject, back })]] },
   };
+}
+
+// ---------------------------------------------------------------------------
+// 🎁 Verschenken: Charge (nur bei mehreren) → Anzahl (nur bei mehr als 1) → „An wen?“ → Ja/Nein
+
+/** So viele Anzahl-Knöpfe (in Sechserreihen), dazu immer „Alle n“. */
+const MAX_GIVE_BUTTONS = 12;
+
+async function giveScreen(db: AdminClient, chatId: number, subject: Subject, back: ListRef): Promise<Screen> {
+  const target = await subjectTarget(db, subject);
+  if (!target) return subjectScreen(db, subject, back, "Wein nicht gefunden.");
+  let q = db
+    .from("inventory_items")
+    .select("id, quantity, bottle_size_ml, storage_room, purchased_at, purchase_price, currency")
+    .eq("wine_id", target.wineId)
+    .eq("status", "sealed")
+    .gt("quantity", 0);
+  q = target.year == null ? q.is("vintage_year", null) : q.eq("vintage_year", target.year);
+  const { data, error } = await q.order("purchased_at", { ascending: true, nullsFirst: true });
+  if (error) throw error;
+  const batches = data ?? [];
+  if (!batches.length) return subjectScreen(db, subject, back, "Keine ungeöffnete Flasche mehr da.");
+  if (batches.length === 1) return giveCountScreen(db, chatId, batches[0].id, null, back);
+  const base = await subjectScreen(db, subject, back);
+  const header = base.text.split("\n").find((l) => l.startsWith("<b>")) ?? "";
+  const label = (b: (typeof batches)[number]) =>
+    [
+      b.storage_room ?? "ohne Lagerort",
+      `${b.quantity} Fl.`,
+      b.bottle_size_ml && b.bottle_size_ml !== 750 ? formatBottleSize(b.bottle_size_ml) : null,
+      b.purchased_at ? formatDate(b.purchased_at) : null,
+      formatMoney(b.purchase_price, b.currency),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  return {
+    text: `${header}\n🎁 <b>Verschenken</b> – aus welcher Charge?`,
+    keyboard: {
+      inline_keyboard: [
+        ...batches.map((b) => [btn(label(b), { op: "giveCount", itemId: b.id, count: null, back })]),
+        [btn("‹ Zurück", subjectAction(subject, back))],
+      ],
+    },
+  };
+}
+
+async function giveCountScreen(db: AdminClient, chatId: number, itemId: string, count: number | null, back: ListRef): Promise<Screen> {
+  const item = await loadItem(db, itemId);
+  if (!item?.wine_id || item.status !== "sealed") return itemScreen(db, itemId, back, "Diese Charge ist nicht mehr da.");
+  const quantity = item.quantity ?? 0;
+  if (count == null && quantity > 1) {
+    const numbers = Array.from({ length: Math.min(quantity - 1, MAX_GIVE_BUTTONS) }, (_, i) => btn(String(i + 1), { op: "giveCount", itemId, count: i + 1, back }));
+    return {
+      text: `${itemHeader(item)}\n🎁 Wie viele Flaschen verschenken? (${quantity} in dieser Charge)`,
+      keyboard: {
+        inline_keyboard: [
+          numbers.slice(0, 6),
+          ...(numbers.length > 6 ? [numbers.slice(6)] : []),
+          [btn(`Alle ${quantity}`, { op: "giveCount", itemId, count: quantity, back })],
+          [btn("‹ Zurück", { op: "vintage", wineId: item.wine_id, year: item.vintage_year, back })],
+        ],
+      },
+    };
+  }
+  return (await startGiveAway(db, chatId, itemId, count ?? 1)) ?? itemScreen(db, itemId, back, `So viele sind nicht mehr da (noch ${quantity}).`);
 }
 
 const CLAIMED_OPS = new Set<MenuAction["op"]>(["glasses", "drunk", "open", "openBatch", "research"]);
@@ -913,6 +987,10 @@ async function screenForAction(
       return { screen: await deleteBottlesScreen(db, a.subject, a.back) };
     case "delCount":
       return { screen: await deleteCountScreen(db, ctx.chatId, a.itemId, a.count, a.back) };
+    case "give":
+      return { screen: await giveScreen(db, ctx.chatId, a.subject, a.back) };
+    case "giveCount":
+      return { screen: await giveCountScreen(db, ctx.chatId, a.itemId, a.count, a.back) };
     case "delWine": {
       const target = await subjectTarget(db, a.subject);
       if (!target) return { screen: await subjectScreen(db, a.subject, a.back, "Wein nicht gefunden.") };

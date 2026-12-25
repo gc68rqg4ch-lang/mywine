@@ -58,6 +58,8 @@ import { priceNoteHint } from "@/lib/research/price-note";
 import { PersonRatings, RatingsForm, type PersonRating } from "./ratings-card";
 import { EncounterSection } from "./encounters";
 import { newWsetHref, tastingHref } from "@/lib/tasting/links";
+import { GiveAwayForm, UndoGiveAway } from "./give-away";
+import { givenLine } from "@/lib/edit/give-away-text";
 import { TasteCard } from "./taste-card";
 import { loadTasteProfile } from "@/lib/taste/store";
 import { DeleteWine } from "./delete-sections";
@@ -79,6 +81,7 @@ const BACK_LINKS: Record<string, { href: string; label: string }> = {
   offen: { href: "/offen", label: "Offen" },
   getrunken: { href: "/getrunken", label: "Getrunken" },
   verkostet: { href: "/verkostet", label: "Verkostet" },
+  verschenkt: { href: "/verschenkt", label: "Verschenkt" },
 };
 
 type Supabase = Awaited<ReturnType<typeof getMemberSession>>["supabase"];
@@ -96,7 +99,7 @@ export async function generateMetadata({ params }: PageProps<"/wein/[id]">): Pro
   return { title: wine ? wine.name : "Wein" };
 }
 
-/** Alle Flaschen des Weins (ungeöffnet, offen, getrunken), mit „Geschenk von“ (nicht in cellar_overview). */
+/** Alle Flaschen des Weins (ungeöffnet, offen, getrunken, verschenkt), mit „Geschenk von“ (nicht in cellar_overview). */
 async function loadItems(supabase: Supabase, wineId: string) {
   // Beide Abfragen gleichzeitig (unabhängig voneinander).
   const [gifts, { data, error }, researched] = await Promise.all([
@@ -104,7 +107,7 @@ async function loadItems(supabase: Supabase, wineId: string) {
     supabase
       .from("cellar_overview")
       .select(
-        "inventory_item_id, vintage_year, status, quantity, bottle_size_ml, storage_house, storage_room, purchase_price, regular_price, currency, purchased_at, vendor_name, is_gift, fill_level_percent, date_opened, drunk_at, personal_wine_rating, vintage_rating",
+        "inventory_item_id, vintage_year, status, quantity, bottle_size_ml, storage_house, storage_room, purchase_price, regular_price, currency, purchased_at, vendor_name, is_gift, fill_level_percent, date_opened, drunk_at, given_at, given_to, personal_wine_rating, vintage_rating",
       )
       .eq("wine_id", wineId),
     // Recherchierte Preise (Hinweis „Preis recherchiert: …“); vor der Migration keine.
@@ -263,6 +266,9 @@ export default async function WinePage({ params, searchParams }: PageProps<"/wei
   const drunk = inVintage
     .filter((i) => i.status === "drunk")
     .sort((a, b) => (b.drunk_at ?? "").localeCompare(a.drunk_at ?? ""));
+  const given = inVintage
+    .filter((i) => i.status === "given_away")
+    .sort((a, b) => (b.given_at ?? "").localeCompare(a.given_at ?? ""));
   const sealedCount = sealed.reduce((s, i) => s + i.quantity, 0);
   // Spirituose: offene Flaschen bleiben im Bestand und zählen wie volle.
   const bottleCount = spirit ? sealedCount + open.length : sealedCount;
@@ -304,6 +310,8 @@ export default async function WinePage({ params, searchParams }: PageProps<"/wei
   const bottleTitle = (b: EditBatch) =>
     b.status === "drunk"
       ? `${b.drunk_at ? formatDate(zurichDate(b.drunk_at)) : "ohne Datum"}${sizeSuffix(b.bottle_size_ml)}`
+      : b.status === "given_away"
+      ? `${givenLine(b)}${sizeSuffix(b.bottle_size_ml)}`
       : `${place(b)} · ${b.quantity} Fl.${sizeSuffix(b.bottle_size_ml)}`;
   const batchForm = (b: EditBatch) => <BatchForm batch={b} vendors={vendors} />;
 
@@ -383,6 +391,8 @@ export default async function WinePage({ params, searchParams }: PageProps<"/wei
                 form={batchForm(b)}
               >
                 {itemPrice(b)}
+                {/* Neu aufgebaut, sobald sich die Anzahl ändert (nach dem Verschenken wieder zu). */}
+                <GiveAwayForm key={`give:${b.quantity}`} itemId={b.inventory_item_id} quantity={b.quantity} today={today} von={von?.von} />
               </EditUnit>
             ))}
           </ul>
@@ -415,6 +425,26 @@ export default async function WinePage({ params, searchParams }: PageProps<"/wei
                 form={batchForm(d)}
               >
                 {itemPrice(d)}
+              </EditUnit>
+            ))}
+          </ul>
+        </section>
+      )}
+      {given.length > 0 && (
+        <section className="card stack">
+          <h2 className="section-title">Verschenkt</h2>
+          <ul className="bottle-list">
+            {given.map((g) => (
+              <EditUnit
+                key={g.inventory_item_id}
+                as="li"
+                id={`item:${g.inventory_item_id}`}
+                label={`Verschenkt ${givenLine(g)}`}
+                title={bottleTitle(g)}
+                form={batchForm(g)}
+              >
+                {itemPrice(g)}
+                <UndoGiveAway itemId={g.inventory_item_id} quantity={g.quantity} von={von?.von} />
               </EditUnit>
             ))}
           </ul>
@@ -657,7 +687,7 @@ export default async function WinePage({ params, searchParams }: PageProps<"/wei
                 >
                   {o.year ?? "o. J."}
                   <span className="segment-count">
-                    {o.sealed + o.open > 0 ? (spirit ? `${o.sealed + o.open}` : `${o.sealed}${o.open ? `+${o.open}` : ""}`) : o.tastedOnly ? "verk." : "getr."}
+                    {o.sealed + o.open > 0 ? (spirit ? `${o.sealed + o.open}` : `${o.sealed}${o.open ? `+${o.open}` : ""}`) : o.tastedOnly ? "verk." : o.drunk > 0 ? "getr." : "versch."}
                   </span>
                 </Link>
               ))}

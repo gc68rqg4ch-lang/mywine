@@ -55,7 +55,7 @@ export async function recordSuggestion(
   if ((rows ?? []).some((r) => r.status === "rejected" && sameValue(s.field, r.suggested_value, s.suggested))) return "skipped";
   const values = {
     current_value: (s.current ?? null) as Json,
-    suggested_value: s.suggested as Json,
+    suggested_value: s.suggested as unknown as NonNullable<Json>,
     source_note: s.note,
   };
   const pending = (rows ?? []).find((r) => r.status === "pending");

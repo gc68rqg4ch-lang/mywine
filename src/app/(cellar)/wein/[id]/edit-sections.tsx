@@ -2,6 +2,7 @@
 // Bearbeiten-Modul (src/lib/edit) – dieselben Prüfungen wie im Bot. Selten Gebrauchtes
 // steht unter „Mehr“.
 
+import { MAX_RECIPIENT } from "@/lib/edit/give-away-text";
 import { ROOMS } from "@/lib/edit/types";
 import type { ReactNode } from "react";
 import { WINE_TYPE_LABELS, todayIso, zurichDate, type InventoryStatus, type WineType } from "@/lib/format";
@@ -158,10 +159,12 @@ export type EditBatch = {
   fill_level_percent: number | null;
   date_opened: string | null;
   drunk_at: string | null;
+  given_at?: string | null;
+  given_to?: string | null;
 };
 
 /**
- * Eine Charge bzw. offene/getrunkene Flasche als ein Formular (ein „Speichern“): Angaben,
+ * Eine Charge bzw. offene/getrunkene/verschenkte Flasche als ein Formular (ein „Speichern“): Angaben,
  * Lagerort (auch teilweise), Status-Felder; darunter getrennt „🗑 Flaschen löschen“.
  */
 export function BatchForm({ batch: b, vendors }: { batch: EditBatch; vendors: string[] }) {
@@ -199,13 +202,25 @@ export function BatchForm({ batch: b, vendors }: { batch: EditBatch; vendors: st
               <input name="drunkOn" type="date" max={today} defaultValue={zurichDate(b.drunk_at) ?? ""} required />
             </label>
           )}
+          {b.status === "given_away" && (
+            <>
+              <label className="field">
+                <span>Verschenkt am</span>
+                <input name="givenAt" type="date" max={today} defaultValue={b.given_at ?? ""} required />
+              </label>
+              <label className="field">
+                <span>An wen</span>
+                <input name="givenTo" type="text" maxLength={MAX_RECIPIENT} defaultValue={b.given_to ?? ""} placeholder="freiwillig" autoComplete="off" />
+              </label>
+            </>
+          )}
           {b.status === "sealed" && (
             <label className="field">
               <span>Anzahl Flaschen</span>
               <input name="quantity" type="number" min={1} max={999} defaultValue={b.quantity} required />
             </label>
           )}
-          {b.status !== "drunk" && (
+          {(b.status === "sealed" || b.status === "open") && (
             <>
               <label className="field">
                 <span>Lagerort</span>
@@ -254,7 +269,7 @@ export function BatchForm({ batch: b, vendors }: { batch: EditBatch; vendors: st
             <input type="text" name="bottleSize" inputMode="decimal" defaultValue={((b.bottle_size_ml ?? 750) / 10).toString()} required />
           </label>
           <label className="field">
-            <span>Jahrgang nur dieser {b.status === "sealed" ? "Charge" : "Flasche"}</span>
+            <span>Jahrgang nur dieser {b.status === "sealed" ? "Charge" : b.status === "given_away" && b.quantity > 1 ? "Flaschen" : "Flasche"}</span>
             <input type="text" name="vintage" defaultValue={yearInput(b.vintage_year)} inputMode="numeric" autoComplete="off" />
           </label>
           <GiftField isGift={Boolean(b.is_gift)} giftFrom={b.gift_from ?? null} />
@@ -276,7 +291,7 @@ export function BatchForm({ batch: b, vendors }: { batch: EditBatch; vendors: st
       {/* Löschen = falsch erfasst (nicht öffnen/austrinken) – deutlich abgesetzt. */}
       <DeleteBottles
         itemId={b.inventory_item_id}
-        bottle={{ status: b.status, quantity: b.quantity, storage_room: b.storage_room, drunk_at: b.drunk_at }}
+        bottle={{ status: b.status, quantity: b.quantity, storage_room: b.storage_room, drunk_at: b.drunk_at, given_at: b.given_at, given_to: b.given_to }}
       />
     </>
   );

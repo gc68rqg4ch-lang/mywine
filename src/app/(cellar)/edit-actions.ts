@@ -24,6 +24,12 @@ export async function saveEdit(_prev: ActionState, formData: FormData): Promise<
   if (edits.some((e) => e.kind === "vintage") && result.wineId) {
     redirect(wineHref(result.wineId, result.year ?? null, { ok: result.message }));
   }
+  // Verschenkt bzw. rückgängig: Die Charge kann dabei verschwinden – die Meldung steht darum oben
+  // auf der Weinseite (gleicher Jahrgang, „Zurück“ bleibt).
+  if (edits.some((e) => e.kind === "giveAway" || e.kind === "undoGiveAway") && result.wineId) {
+    const von = String(formData.get("von") ?? "");
+    redirect(wineHref(result.wineId, result.year ?? null, { ...(/^[a-z]{1,20}$/.test(von) ? { von } : {}), ok: result.message }));
+  }
   return { ok: result.message };
 }
 
@@ -32,7 +38,7 @@ export async function saveEdit(_prev: ActionState, formData: FormData): Promise<
  * aus den Buckets entfernt. Die Seite navigiert danach selbst zurück zur Liste.
  */
 /** Nur Listen als Ziel nach dem Löschen (kein offener Redirect). */
-const LIST_PATHS = ["/", "/bestand", "/offen", "/getrunken", "/verkostet"];
+const LIST_PATHS = ["/", "/bestand", "/offen", "/getrunken", "/verkostet", "/verschenkt"];
 function listTarget(value: FormDataEntryValue | null) {
   const v = typeof value === "string" ? value : "";
   const path = v.split("?")[0];

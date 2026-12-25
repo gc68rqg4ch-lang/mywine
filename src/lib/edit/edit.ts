@@ -34,6 +34,8 @@ import {
   type PreparedEdit,
 } from "./helpers";
 import { prepareDeleteBottles, prepareDeleteWine } from "./delete";
+import { prepareEditGivenAway, prepareGiveAway, prepareUndoGiveAway } from "./give-away";
+import { givenBottlesText } from "./give-away-text";
 import { prepareTasteProfile } from "./taste";
 import { prepareAddEncounter, prepareDeleteEncounter, prepareEncounter, prepareWantToBuy } from "./encounters";
 import {
@@ -78,11 +80,19 @@ async function loadItem(db: Db, itemId: string) {
 }
 type Item = NonNullable<Awaited<ReturnType<typeof loadItem>>>;
 
-const STATUS_TEXT = { sealed: "", open: "offene Flasche", drunk: "getrunkene Flasche" } as const;
-const itemTitle = (i: Item) =>
-  [wineTitle(i.wine, i.vintage_year), i.status === "sealed" ? `${bottles(i.quantity)} ${inRoom(i.storage_room)}` : STATUS_TEXT[i.status]]
-    .filter(Boolean)
-    .join(" · ");
+function statusText(i: Item) {
+  switch (i.status) {
+    case "sealed":
+      return `${bottles(i.quantity)} ${inRoom(i.storage_room)}`;
+    case "open":
+      return "offene Flasche";
+    case "drunk":
+      return "getrunkene Flasche";
+    case "given_away":
+      return givenBottlesText(i.quantity);
+  }
+}
+const itemTitle = (i: Item) => [wineTitle(i.wine, i.vintage_year), statusText(i)].join(" · ");
 
 // ---------------------------------------------------------------------------
 // Wein
@@ -383,6 +393,7 @@ async function prepareMove(db: Db, itemId: string, room: Room, count?: number): 
   if (!item) return fail("Diese Charge gibt es nicht mehr.");
   if (!ROOMS.includes(room)) return fail(`Unbekannter Lagerort. Möglich: ${ROOMS.join(", ")}.`);
   if (item.status === "drunk") return fail("Getrunkene Flaschen haben keinen Lagerort mehr.");
+  if (item.status === "given_away") return fail("Verschenkte Flaschen haben keinen Lagerort mehr.");
   if (item.storage_room === room) return fail(`Die Flaschen sind schon ${inRoom(room)}.`);
   const total = item.status === "sealed" ? item.quantity : 1;
   const n = count ?? total;
@@ -703,6 +714,12 @@ export async function prepareEdit(db: Db, edit: Edit): Promise<PreparedEdit> {
       return prepareDrunkBottle(db, edit.itemId, edit.drunkOn);
     case "reopen":
       return prepareReopen(db, edit.itemId, edit.fill);
+    case "giveAway":
+      return prepareGiveAway(db, edit);
+    case "editGivenAway":
+      return prepareEditGivenAway(db, edit);
+    case "undoGiveAway":
+      return prepareUndoGiveAway(db, edit.itemId);
     case "grapes":
       return prepareGrapes(db, edit);
     case "rating":

@@ -7,6 +7,7 @@ import "server-only";
 import { formatBottleSize, formatDate, formatMoney, wineTypeLabel, zurichDate } from "@/lib/format";
 import { formatShares } from "@/lib/grapes/shares";
 import { loadGrapeShares } from "@/lib/grapes/store";
+import { givenLine } from "@/lib/edit/give-away-text";
 import type { AdminClient } from "@/lib/supabase/admin";
 import { escapeHtml } from "@/lib/telegram/api";
 import type { EditArea } from "./menu-view";
@@ -56,7 +57,7 @@ export async function editAreaText(db: AdminClient, wineId: string, year: number
       const { data, error } = await byYear(
         db
           .from("cellar_overview")
-          .select("status, quantity, storage_room, bottle_size_ml, purchased_at, vendor_name, is_gift, purchase_price, regular_price, fill_level_percent, date_opened, drunk_at")
+          .select("status, quantity, storage_room, bottle_size_ml, purchased_at, vendor_name, is_gift, purchase_price, regular_price, fill_level_percent, date_opened, drunk_at, given_at, given_to")
           .eq("wine_id", wineId),
       ).order("status");
       if (error) throw error;
@@ -67,7 +68,9 @@ export async function editAreaText(db: AdminClient, wineId: string, year: number
             ? `${r.quantity} Fl. ${r.storage_room ?? "ohne Lagerort"}`
             : r.status === "open"
               ? `offen ${r.fill_level_percent ?? "?"} % (seit ${formatDate(r.date_opened) ?? "?"}) ${r.storage_room ?? ""}`.trim()
-              : `getrunken ${formatDate(zurichDate(r.drunk_at)) ?? ""}`.trim();
+              : r.status === "given_away"
+                ? `verschenkt ${givenLine(r)}`
+                : `getrunken ${formatDate(zurichDate(r.drunk_at)) ?? ""}`.trim();
         const facts = [
           r.bottle_size_ml && r.bottle_size_ml !== 750 ? formatBottleSize(r.bottle_size_ml) : null,
           r.purchase_price != null ? formatMoney(r.purchase_price, "CHF") : null,

@@ -71,6 +71,7 @@ export type FlowSubject =
   | { kind: "entry" }
   | { kind: "tasting"; wine: string | null }
   | { kind: "photos" }
+  | { kind: "give"; wine: string | null }
   | { kind: "document"; file: string | null }
   | { kind: "proposal"; text: string };
 
@@ -84,6 +85,8 @@ export function subjectText(s: FlowSubject) {
       return "den angefangenen Eintrag";
     case "tasting":
       return s.wine ? `die angefangene Verkostung von ${e(s.wine)}` : "die angefangene Verkostung";
+    case "give":
+      return s.wine ? `das Verschenken von ${e(s.wine)}` : "das Verschenken";
     case "photos":
       return "das Zuordnen der Fotos";
     case "document":
@@ -242,6 +245,7 @@ export const T = {
   priceNotFound: (label: string) => `${label}\nKeinen Preis bei Schweizer Händlern gefunden – bleibt leer. Wenn du ihn weisst, schreib mir einfach den Betrag.`,
   regularNotFound: (label: string) => `${label}\nKeinen Normalpreis bei Schweizer Händlern gefunden – bleibt leer. Wenn du ihn weisst, schreib mir einfach den Betrag.`,
   /** 🤷 bei einer Preis-Rückfrage zu einer gespeicherten Flasche: Suche gestartet. */
+  priceSearchGivenAway: (label: string) => `${label}\nDie ist inzwischen verschenkt – einen Preis suche ich dafür nicht mehr.`,
   priceSearching: (label: string, regularOnly: boolean) => `${label}\n🔎 ${regularOnly ? "Normalpreis" : "Preis"}: wird gesucht …`,
   /** Rückfrage beantwortet: Preise der Charge gespeichert. */
   priceSaved: (label: string, line: string | null) => `${label}\n${line ? `✅ Gespeichert: ${e(line)}.` : "✅ Gut, der Preis bleibt leer."}`,
@@ -337,8 +341,14 @@ export const T = {
   // --- Chat und Vorschläge
   proposalDone: "Das habe ich schon erledigt.",
   editQuestion: "Soll ich das so ändern?",
+  giveQuestion: "Soll ich das so ausbuchen?",
+  undoGiveQuestion: "Soll ich das zurücknehmen?",
   deleteQuestion: "Wirklich löschen?",
   didIt: (done: string) => `Ich habe ${done}.`,
+
+  // --- Verschenken
+  giveToWhom: "An wen? Schreib mir den Namen – oder tipp auf „Ohne Namen“.",
+  giveCancelled: (wine: string) => `Gut, ich lasse ${e(wine)}, wie es ist.`,
 
   // --- Fotos zuordnen
   attachSaveError: "Die Fotos konnte ich leider nicht speichern. Versuchst du es nochmals über „📷 Foto“?",

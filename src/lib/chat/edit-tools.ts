@@ -14,6 +14,7 @@ import { EMPTY_WINE_QUESTION, wouldLeaveEmptyWine } from "@/lib/edit/encounters"
 import { formatShares } from "@/lib/grapes/shares";
 import { loadGrapeShares } from "@/lib/grapes/store";
 import type { AdminClient } from "@/lib/supabase/admin";
+import { giveAwayTools } from "./give-away-tools";
 import { fillAfterGlasses, type Proposal } from "./proposals";
 import type { EditAlternative, PendingProposal } from "./tools";
 
@@ -55,6 +56,8 @@ export function editTools(db: AdminClient, pending: PendingProposal[], actor: Ac
   };
 
   return [
+    ...giveAwayTools(db, proposeEdit),
+
     betaZodTool({
       name: "get_wine_details",
       description:
@@ -100,12 +103,12 @@ export function editTools(db: AdminClient, pending: PendingProposal[], actor: Ac
     betaZodTool({
       name: "list_batches",
       description:
-        "Alle Chargen/Flaschen eines Weins mit inventory_item_id: ungeöffnete Chargen (Anzahl, Lagerort, Grösse, Kaufdatum, Händler, Geschenk, Preise), offene Flaschen (Füllstand, geöffnet am) und getrunkene (getrunken am). Für jede Bearbeitung einer Charge oder Flasche nötig; passen mehrere, die Person fragen.",
+        "Alle Chargen/Flaschen eines Weins mit inventory_item_id: ungeöffnete Chargen (Anzahl, Lagerort, Grösse, Kaufdatum, Händler, Geschenk, Preise), offene Flaschen (Füllstand, geöffnet am) getrunkene (getrunken am) und verschenkte (verschenkt am, an wen). Für jede Bearbeitung einer Charge oder Flasche nötig; passen mehrere, die Person fragen.",
       inputSchema: z.object({ wine_id: z.uuid(), vintage_year: vintageSchema.optional().describe("Nur dieser Jahrgang; 0 = ohne Jahrgang; weglassen = alle") }),
       run: async ({ wine_id, vintage_year }) => {
         let q = db
           .from("cellar_overview")
-          .select("inventory_item_id, vintage_year, status, quantity, storage_room, bottle_size_ml, purchased_at, vendor_name, is_gift, purchase_price, regular_price, fill_level_percent, date_opened, drunk_at")
+          .select("inventory_item_id, vintage_year, status, quantity, storage_room, bottle_size_ml, purchased_at, vendor_name, is_gift, purchase_price, regular_price, fill_level_percent, date_opened, drunk_at, given_at, given_to")
           .eq("wine_id", wine_id);
         if (vintage_year !== undefined) q = vintage_year === 0 ? q.is("vintage_year", null) : q.eq("vintage_year", vintage_year);
         const { data, error } = await q.order("vintage_year").order("status");
@@ -114,9 +117,9 @@ export function editTools(db: AdminClient, pending: PendingProposal[], actor: Ac
           (data ?? []).map((r) => ({
             inventory_item_id: r.inventory_item_id,
             vintage_year: r.vintage_year ?? 0,
-            status: r.status === "sealed" ? "ungeöffnet" : r.status === "open" ? "offen" : "getrunken",
-            bottles: r.status === "sealed" ? r.quantity : 1,
-            room: r.status === "drunk" ? null : (r.storage_room ?? "ohne Lagerort"),
+            status: r.status === "sealed" ? "ungeöffnet" : r.status === "open" ? "offen" : r.status === "given_away" ? "verschenkt" : "getrunken",
+            bottles: r.status === "sealed" || r.status === "given_away" ? r.quantity : 1,
+            room: r.status === "drunk" || r.status === "given_away" ? null : (r.storage_room ?? "ohne Lagerort"),
             size: formatBottleSize(r.bottle_size_ml ?? 750),
             purchased_at: r.purchased_at,
             vendor: r.vendor_name,
@@ -125,6 +128,7 @@ export function editTools(db: AdminClient, pending: PendingProposal[], actor: Ac
             regular_chf: r.regular_price,
             ...(r.status === "open" ? { fill_percent: r.fill_level_percent, opened_on: r.date_opened } : {}),
             ...(r.status === "drunk" ? { drunk_on: zurichDate(r.drunk_at) } : {}),
+            ...(r.status === "given_away" ? { given_on: r.given_at, given_to: r.given_to } : {}),
           })),
         );
       },
@@ -244,7 +248,7 @@ export function editTools(db: AdminClient, pending: PendingProposal[], actor: Ac
     betaZodTool({
       name: "propose_delete_bottles",
       description:
-        "Schlägt vor, Flaschen unwiderruflich zu löschen (falsch erfasst) – ganze Charge/Flasche oder mit count nur einen Teil. Wird im Journal als gelöscht vermerkt, nicht als getrunken. Nicht für Austrinken – dafür propose_mark_drunk.",
+        "Schlägt vor, Flaschen unwiderruflich zu löschen (falsch erfasst) – ganze Charge/Flasche oder mit count nur einen Teil. Wird im Journal als gelöscht vermerkt, nicht als getrunken. Nicht für Austrinken – dafür propose_mark_drunk; nicht für Verschenken – dafür propose_give_away.",
       inputSchema: z.object({
         inventory_item_id: z.uuid().describe("Aus list_batches"),
         count: z.number().int().min(1).max(999).optional().describe("Nur so viele Flaschen; weglassen = alle"),

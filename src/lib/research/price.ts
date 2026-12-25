@@ -896,6 +896,7 @@ export function parsePriceCallback(data: string | undefined): { itemId: string; 
 
 type ItemRow = {
   id: string;
+  status?: Database["public"]["Enums"]["inventory_status"];
   wine_id: string;
   vintage_year: number | null;
   bottle_size_ml: number | null;
@@ -911,7 +912,7 @@ type ItemRow = {
 async function loadItem(db: Db, itemId: string): Promise<ItemRow | null> {
   const { data, error } = await db
     .from("inventory_items")
-    .select("id, wine_id, vintage_year, bottle_size_ml, quantity, purchase_price, regular_price, is_gift, gift_from, vendor:vendors(name), wine:wines(name, producer, type, country, region, appellation, alcohol_content, age_years, cask, spirit_category_id)")
+    .select("id, status, wine_id, vintage_year, bottle_size_ml, quantity, purchase_price, regular_price, is_gift, gift_from, vendor:vendors(name), wine:wines(name, producer, type, country, region, appellation, alcohol_content, age_years, cask, spirit_category_id)")
     .eq("id", itemId)
     .maybeSingle();
   if (error) throw error;
@@ -1104,6 +1105,18 @@ export async function releaseHeldPriceQuestions(db: Db, chatId: number) {
     const job = data?.[0];
     if (!job) return;
     const held = job.extracted as unknown as IngestState;
+    // Inzwischen verschenkt: die Frage verwerfen und die nächste nehmen.
+    if (held.price_followup && (await isGivenAway(db, held.price_followup.item_id))) {
+      const { data: closed, error: closeError } = await db
+        .from("ingest_jobs")
+        .update({ status: "discarded" })
+        .eq("id", job.id)
+        .eq("status", "needs_review")
+        .select("id");
+      if (closeError) throw closeError;
+      if (closed?.length) await releaseHeldPriceQuestions(db, chatId);
+      return;
+    }
     const next = { ...held, step: held.price_followup?.held_step ?? "price" } as IngestState;
     const { data: updated, error: updateError } = await db
       .from("ingest_jobs")
@@ -1168,6 +1181,8 @@ export async function runPriceSearch(db: Db, p: PriceJobParams): Promise<Researc
   try {
     const item = await loadItem(db, p.item_id);
     if (!item?.wine) return done();
+    // Inzwischen verschenkt: nichts mehr suchen und nichts fragen (Testlauf: trotzdem).
+    if (item.status === "given_away" && !p.dry_run) return done();
     // Schon von Hand ausgefüllt (z. B. inzwischen in der App)? Dann nichts suchen (Testlauf: trotzdem).
     const empty = p.mode === "both" ? item.purchase_price == null || item.regular_price == null : item.regular_price == null;
     if (!empty && !p.dry_run) return done();
@@ -1207,11 +1222,20 @@ export async function runPriceSearch(db: Db, p: PriceJobParams): Promise<Researc
   }
 }
 
+/** Ist diese Charge (inzwischen ganz) verschenkt? */
+export async function isGivenAway(db: Db, itemId: string) {
+  const { data, error } = await db.from("inventory_items").select("status").eq("id", itemId).maybeSingle();
+  if (error) throw error;
+  return data?.status === "given_away";
+}
+
 /**
  * Nach dem Speichern einplanen: Auftrag „price“ in research_jobs (Worker im Hintergrund). Ohne
  * Migration (Tabelle bzw. Auftragsart fehlt): direkt nach der Antwort ausführen.
  */
 export async function schedulePriceSearch(db: Db, p: { wineId: string; itemId: string; chatId: number; mode: PriceMode; personId: string | null }) {
+  // Für verschenkte Flaschen keine neuen Aufträge.
+  if (await isGivenAway(db, p.itemId)) return;
   const params: PriceJobParams = { item_id: p.itemId, mode: p.mode, chat_id: p.chatId };
   try {
     const { enqueueRun, kickWorker } = await import("./jobs");

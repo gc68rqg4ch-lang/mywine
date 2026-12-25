@@ -75,7 +75,7 @@ export async function enqueueRun(db: Db, jobs: NewJob[], createdBy: string | nul
       run_id: runId,
       wine_id: j.wineId,
       kind: j.kind,
-      params: j.params as Json,
+      params: j.params as NonNullable<Json>,
       vintage_year: j.vintageYear ?? (typeof j.params.year === "number" ? j.params.year : null),
       position: i,
       created_by: createdBy,

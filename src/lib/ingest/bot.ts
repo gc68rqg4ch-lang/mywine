@@ -83,6 +83,7 @@ import {
   tastedAnswerFit,
 } from "@/lib/chat/tasted";
 import { parseSizeAnswer, parseVintageAnswer, type IngestState, type StorageRoom, type WineProposal } from "./schema";
+import { findGiveAwaitingText, giveAnswer, handleGiveCallback, handleGiveText, isGiveCallback } from "@/lib/chat/give-away";
 import { handleChatCallback, handleChatMessage, resetChat } from "@/lib/chat/handler";
 import { isChatCallback } from "@/lib/chat/proposals";
 import { handleResearchCallback, isResearchCallback } from "@/lib/chat/research";
@@ -367,6 +368,10 @@ async function handleCallback(cb: TgCallbackQuery, actor: Actor) {
   }
   if (isResearchCallback(cb.data)) {
     await handleResearchCallback(cb, actor);
+    return;
+  }
+  if (isGiveCallback(cb.data)) {
+    await handleGiveCallback(cb);
     return;
   }
   if (isTastedCallback(cb.data)) {
@@ -805,6 +810,17 @@ async function handleText(msg: TgMessage, actor: Actor) {
   if (text.startsWith("/")) {
     await sendMessage(chatId, T.hello(actor.name, HELP_TEXT), MAIN_KEYBOARD);
     return;
+  }
+
+  // „🎁 Verschenken“ wartet auf „An wen?“; ein neues Anliegen verwirft die Frage.
+  const give = await findGiveAwaitingText(db, chatId);
+  if (give) {
+    const answer = giveAnswer(text);
+    if (answer.kind !== "new") {
+      await handleGiveText(db, give.id, chatId, answer);
+      return;
+    }
+    await supersede(db, chatId, "text");
   }
 
   // „🔎 Anderen Wein suchen“ für ein PDF: der Text ist der Weinname.

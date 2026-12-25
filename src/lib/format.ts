@@ -41,6 +41,7 @@ export const STATUS_LABELS: Record<InventoryStatus, string> = {
   sealed: "Ungeöffnet",
   open: "Offen",
   drunk: "Ausgetrunken",
+  given_away: "Verschenkt",
 };
 
 export function wineTypeLabel(type: string | null | undefined) {
